@@ -1481,6 +1481,21 @@ const ProjectInitiation = () => {
         ) : null,
     },
   ]
+  // Element utilization by indent claims: compare used value with allocated value (qty when the
+  // element has no value). Over-claimed elements count as Utilized.
+  const getUtilizationStatus = record => {
+    const allocValue = parseFloat(record.allovatedValue) || 0
+    const usedValue = parseFloat(record.usedValue) || 0
+    const allocQty = parseFloat(record.allocatedQty) || 0
+    const usedQty = parseFloat(record.usedQty) || 0
+    const alloc = allocValue > 0 ? allocValue : allocQty
+    const used = allocValue > 0 ? usedValue : usedQty
+    if (used <= 0) {
+      return 'Not Utilized'
+    }
+    return alloc > 0 && used < alloc - 0.005 ? 'Partly Utilized' : 'Utilized'
+  }
+
   const ModalLinkCol = [
     {
       title: 'S.No',
@@ -1518,6 +1533,23 @@ const ProjectInitiation = () => {
         <span>{`${parseFloat(record.allovatedValue).toLocaleString('en-IN')}`} </span>
       ),
     },
+    // Utilization = how much of this element indents have claimed (Allocate Budget popup).
+    // NEW-flow projects don't allocate budget per element, so the column is hidden there.
+    ...(costFlowType === 'NEW'
+      ? []
+      : [
+          {
+            title: 'Utilization',
+            dataIndex: 'usedValue',
+            key: 'utilization',
+            render: (text, record) => {
+              const status = getUtilizationStatus(record)
+              const color =
+                status === 'Utilized' ? '#cf1322' : status === 'Partly Utilized' ? '#d48806' : '#389e0d'
+              return <span style={{ color, fontWeight: 500 }}>{status}</span>
+            },
+          },
+        ]),
     {
       title: 'Action',
       dataIndex: 'sbcDesc',

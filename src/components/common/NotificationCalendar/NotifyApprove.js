@@ -13,7 +13,15 @@ const NotifyApprove = ({ details, modalVisible, onCancel }) => {
   const docGroup = details?.indentDtl?.[0]?.docLifeCycleMstList?.[0]?.docGroup
   const Processcode = details?.indentDtl?.[0]?.docLifeCycleMstList?.[0]?.processCode
 
+  const isPra = details?.docTypeCode === 'DC077'
+  const lifecycle = details?.indentDtl?.[0]?.docLifeCycleMstList?.[0]
+
   const ApproveNotification = async type => {
+    // PRA: same as the PRA screen - sending back to the previous stage needs remarks
+    if (isPra && type !== 1 && !String(remarks || '').trim()) {
+      message.error('Please enter remarks for sending the PRA to the previous stage')
+      return
+    }
     setLoading(true)
 
     const keyareaobj = {
@@ -70,7 +78,32 @@ const NotifyApprove = ({ details, modalVisible, onCancel }) => {
             </div>
             <div className="col-sm-6 d-flex align-items-center">{details.refCode}</div>
           </div>
-          <div className="row mb-2">
+          {isPra ? (
+            <>
+              <div className="row mb-2">
+                <div className="col-sm-6 font-weight-bold d-flex justify-content-between align-items-center">
+                  <span>PO No.</span> <span>:</span>
+                </div>
+                <div className="col-sm-6 d-flex align-items-center">
+                  {details?.indentDtl?.[0]?.praPoCode || '-'}
+                </div>
+              </div>
+              <div className="row mb-2">
+                <div className="col-sm-6 font-weight-bold d-flex justify-content-between align-items-center">
+                  <span>Amount Payable</span> <span>:</span>
+                </div>
+                <div className="col-sm-6 d-flex align-items-center">
+                  {details?.indentDtl?.[0]?.praAmountPayable
+                    ? Number(details.indentDtl[0].praAmountPayable).toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })
+                    : '-'}
+                </div>
+              </div>
+            </>
+          ) : null}
+          <div className="row mb-2" style={{ display: isPra ? 'none' : undefined }}>
             <div className="col-sm-6 font-weight-bold d-flex justify-content-between align-items-center">
               <span>
                 {details?.indentDtl?.[0]?.costFlowType === 'NEW'
@@ -98,6 +131,16 @@ const NotifyApprove = ({ details, modalVisible, onCancel }) => {
               {details?.indentDtl?.[0]?.docLifeCycleMstList?.[0]?.previousSeqStatusDesc || '-'}
             </div>
           </div>
+          {isPra ? (
+            <div className="row mb-2">
+              <div className="col-sm-6 font-weight-bold d-flex justify-content-between align-items-center">
+                <span>Next Status</span> <span>:</span>
+              </div>
+              <div className="col-sm-6 d-flex align-items-center">
+                {lifecycle?.docStatusDesc || '-'}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className="mt-3">

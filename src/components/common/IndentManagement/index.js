@@ -132,6 +132,10 @@ const IndentManagement = ({ componentdata }) => {
 
   const Tab = store.get('Tab')
   const ProjectID = store.get('ProjectID')
+  // Common (Capex/OPEX) Indent Management picks its project from a dropdown (commonProjectId); the stored
+  // ProjectID is only the last project opened in the PM login and can be a different project. Use one
+  // project for stations, cost flow and saves so an indent can never land on another project's station.
+  const activeProjectId = componentdata?.module === 'common' ? commonProjectId : ProjectID
   // const hdrId = store.get('hdrId')
   const employeeId = store.get('employeeId')
   const enquiryId = store.get('EnquiryID')
@@ -164,10 +168,11 @@ const IndentManagement = ({ componentdata }) => {
   }, [])
 
   const getCostFlowType = async () => {
+    if (!activeProjectId) return
     try {
       const response = await indentFileUpload({
         requestPath: 'getCostFlowTypeByPmHdrId',
-        requestData: { projectID: ProjectID || commonProjectId, tenantID: tenantid },
+        requestData: { projectID: activeProjectId, tenantID: tenantid },
       })
       if (response && response.responseDataMessage) {
         setCostFlowType(response.responseDataMessage)
@@ -278,9 +283,13 @@ const IndentManagement = ({ componentdata }) => {
   }
 
   const getKeyareas = async () => {
+    if (!activeProjectId) {
+      setDataKeyArea([])
+      return
+    }
     const keyareaobj = {
       tenantId: tenantid,
-      pmHdrId: ProjectID || commonProjectId,
+      pmHdrId: activeProjectId,
     }
     const response = await indentFileUpload({
       requestPath: 'getKeyArea',
@@ -296,7 +305,7 @@ const IndentManagement = ({ componentdata }) => {
     form.setFieldsValue({ keysubarea: undefined })
     const keyareaobj = {
       tenantId: tenantid,
-      pmHdrId: ProjectID || commonProjectId,
+      pmHdrId: activeProjectId,
       pkaId: formValues.KeyArea,
     }
     const response = await indentFileUpload({
@@ -673,7 +682,7 @@ const IndentManagement = ({ componentdata }) => {
         type: 'Projects',
         empId: employeeId,
         refId: referenceId,
-        projectId: ProjectID || commonProjectId,
+        projectId: activeProjectId,
         stageCode: Tab?.stgCode || componentdata.stgCode,
         indentHdrId: '',
         indentDtlId: rec.indentDtlId,
@@ -1239,7 +1248,7 @@ const IndentManagement = ({ componentdata }) => {
       pkaId: dueform.KeyArea,
       pksaId: dueform.keysubarea,
       empId: employeeId,
-      projectId: projId || ProjectID || commonProjectId,
+      projectId: activeProjectId,
       indentType: detailTable[0]?.indentType,
       dtlList: updatedTableData,
       docType: componentdata?.module === 'common' ? componentdata?.docType : 'DC018',
@@ -2605,21 +2614,26 @@ const IndentManagement = ({ componentdata }) => {
   }
   const handleAllocate = () => {
     if (budgetIcondata.length > 0) {
-      const updatedValues = budgetIcondata.map(rec => {
-        const fieldName = `requiredQty_${rec.sno}`
-        return { [fieldName]: parseFloat(rec.balanceQty).toFixed(2) }
+      // Allocate All = this indent's saved qty + the element's remaining balance.
+      // Qty and value are both derived from that one qty so they can never drift apart
+      // (the old code set qty = balance only but value = (saved + balance) x rate, which
+      // saved qty 0 with a full value when the button was pressed a second time).
+      const updatedValues = {}
+      const updatedValue = {}
+      budgetIcondata.forEach(rec => {
+        const qty = parseFloat(
+          ((Number(rec.requiredQty) || 0) + (Number(rec.balanceQty) || 0)).toFixed(2),
+        )
+        const allocatedQty = parseFloat(rec.allocatedQty) || 0
+        const rate = allocatedQty > 0 ? (parseFloat(rec.allocatedValue) || 0) / allocatedQty : 0
+        updatedValues[`requiredQty_${rec.sno}`] = qty.toFixed(2)
+        updatedValue[`requiredValue_${rec.sno}`] = (qty * rate).toLocaleString('en-IN', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
       })
-      const updatedValue = budgetIcondata.map(rec => {
-        const eVallue = Number(rec.requiredQty) + Number(rec.balanceQty)
-        const val =
-          parseFloat(rec.allocatedValue).toFixed(2) / parseFloat(rec.allocatedQty).toFixed(2) || 0
-        const fieldName = `requiredValue_${rec.sno}`
-        return {
-          [fieldName]: Number(eVallue * val),
-        }
-      })
-      requiredQryForm.setFieldsValue(Object.assign({}, ...updatedValues))
-      requiredValForm.setFieldsValue(Object.assign({}, ...updatedValue))
+      requiredQryForm.setFieldsValue(updatedValues)
+      requiredValForm.setFieldsValue(updatedValue)
     } else {
       messageReturn(616)
     }
@@ -2657,11 +2671,12 @@ const IndentManagement = ({ componentdata }) => {
 
     newData.forEach(item => {
       if (item.requiredValue !== undefined) {
-        totalRequiredValue += parseInt(item.requiredValue, 10)
+        totalRequiredValue += parseFloat(item.requiredValue) || 0
       }
     })
+    totalRequiredValue = Math.round(totalRequiredValue * 100) / 100
     dueDateForm.setFieldsValue({
-      [`budgetvalue`]: parseFloat(totalRequiredValue).toLocaleString('en-IN'),
+      [`budgetvalue`]: totalRequiredValue.toLocaleString('en-IN', { maximumFractionDigits: 2 }),
     })
 
     if (updatedTableData.length > 0) {
@@ -2678,7 +2693,7 @@ const IndentManagement = ({ componentdata }) => {
           requiredQryForm.resetFields()
           SaveDueDate(2)
         } else {
-          message.error(response.responseDataMessage)
+          message.error(response.responseMessage || response.responseDataMessage)
         }
       } else {
         messageReturn(617)
@@ -2970,8 +2985,16 @@ const IndentManagement = ({ componentdata }) => {
         key: 'requiredQty',
         render: (text, record, index) => {
           const fieldName = `requiredQty_${record.sno}`
+          // Show the qty that Save will actually send (form value), not the saved row qty,
+          // so Allocate All / Unallocate All results are visible before saving.
+          const formQty = requiredQryForm.getFieldValue(fieldName)
           const value =
-            tempQty[record.sno] ?? (text !== undefined && text !== null ? String(text) : '')
+            tempQty[record.sno] ??
+            (formQty !== undefined && formQty !== null
+              ? String(formQty)
+              : text !== undefined && text !== null
+              ? String(text)
+              : '')
 
           return (
             <Input
@@ -2990,9 +3013,14 @@ const IndentManagement = ({ componentdata }) => {
                   // check numeric value only if it's a complete number (not ending with '.')
                   if (!v.endsWith('.') && !isNaN(v)) {
                     const numericValue = parseFloat(v)
-                    const balanceQty = parseFloat(record.balanceQty || 0)
+                    // this indent may hold its own saved qty + the element's remaining balance
+                    const maxQty = parseFloat(
+                      (
+                        (parseFloat(record.requiredQty) || 0) + (parseFloat(record.balanceQty) || 0)
+                      ).toFixed(2),
+                    )
 
-                    if (numericValue > balanceQty) {
+                    if (numericValue > maxQty) {
                       messageReturn(687)
                       setTempQty(prev => ({ ...prev, [record.sno]: '' }))
                       return
@@ -3047,13 +3075,19 @@ const IndentManagement = ({ componentdata }) => {
                     type="primary"
                     text="Allocate All"
                     disable={!(docLifeList && docLifeList.length > 0)}
-                    onClick={handleAllocate}
+                    onClick={() => {
+                      handleAllocate()
+                      setTempQty({})
+                    }}
                   />
                   <Button
                     type="primary"
                     text="Unallocate All"
                     disable={!(docLifeList && docLifeList.length > 0)}
-                    onClick={handleUnAllocate}
+                    onClick={() => {
+                      handleUnAllocate()
+                      setTempQty({})
+                    }}
                   />
                 </div>
                 <div>
@@ -3584,6 +3618,11 @@ const IndentManagement = ({ componentdata }) => {
   }
   useEffect(() => {
     addIndentbtn()
+    if (componentdata?.module === 'common') {
+      // stations + cost flow must follow the project picked in the dropdown
+      getKeyareas()
+      getCostFlowType()
+    }
   }, [commonProjectId])
 
   const columns7 = [

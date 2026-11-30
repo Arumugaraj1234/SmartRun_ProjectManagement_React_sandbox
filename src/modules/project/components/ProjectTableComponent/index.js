@@ -63,6 +63,7 @@ const ProjectTable = ({ data, onClickfun }) => {
   const completion1 = []
   const status1 = []
   const duedate1 = []
+  const handoverdate1 = []
   if (data) {
     data.map(h => {
       return customer1.push(h.customerName)
@@ -81,6 +82,9 @@ const ProjectTable = ({ data, onClickfun }) => {
     })
     data.map(h => {
       return duedate1.push(h.dueDate)
+    })
+    data.map(h => {
+      return handoverdate1.push(h.projHandOverDate)
     })
   }
 
@@ -117,6 +121,7 @@ const ProjectTable = ({ data, onClickfun }) => {
   const completion2 = completion1.filter(distinct)
   const status2 = status1.filter(distinct)
   const duedate2 = duedate1.filter(distinct)
+  const handoverdate2 = handoverdate1.filter(distinct)
 
   const customer3 = []
   const projectnum3 = []
@@ -124,6 +129,7 @@ const ProjectTable = ({ data, onClickfun }) => {
   const completion3 = []
   const status3 = []
   const duedate3 = []
+  const handoverdate3 = []
 
   customer2.map(element => {
     return customer3.push({
@@ -159,6 +165,15 @@ const ProjectTable = ({ data, onClickfun }) => {
     return duedate3.push({
       text: dateformatter(element),
       value: element,
+    })
+  })
+  // Handover date may be null for projects whose enquiry never had one set; show '-' for those
+  // (moment(null) would otherwise render "Invalid date").
+  const handoverDateFormat = value => (value ? moment(value).format('DD-MMM-YYYY') : '-')
+  handoverdate2.map(element => {
+    return handoverdate3.push({
+      text: handoverDateFormat(element),
+      value: element ?? '',
     })
   })
 
@@ -341,6 +356,15 @@ const ProjectTable = ({ data, onClickfun }) => {
       filters: status3,
       filteredValue: filtersinfo.hdrStatusDesc,
       onFilter: (value, record) => record?.hdrStatusDesc === value,
+    },
+    {
+      title: 'Handover Date',
+      key: 'projHandOverDate',
+      dataIndex: 'projHandOverDate',
+      filters: handoverdate3,
+      filteredValue: filtersinfo.projHandOverDate,
+      onFilter: (value, record) => (record?.projHandOverDate ?? '') === value,
+      render: text => handoverDateFormat(text),
     },
     {
       title: 'Due Date',

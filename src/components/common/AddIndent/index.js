@@ -55,6 +55,11 @@ const Addindent = ({ handleCancel, isModalVisible, componentdata, commonProjectI
   const Tab = store.get('Tab')
   const employeeId = store.get('employeeId')
   const ProjectID = store.get('ProjectID')
+  // Common (Capex/OPEX) Indent Management picks its project from a dropdown (commonProjectId); the stored
+  // ProjectID is only the last project opened in the PM login and can belong to a different project. Stations,
+  // sub assy, budget and the saved indent must all use the same project, or the indent lands on another
+  // project's station and eats its budget.
+  const activeProjectId = componentdata?.module === 'common' ? commonProjectId : ProjectID
   const referenceId = store.get('referenceId')
   const enquiryId = store.get('enquiryId')
   const tenantid = store.get('tenantId')
@@ -92,7 +97,7 @@ const Addindent = ({ handleCancel, isModalVisible, componentdata, commonProjectI
   const getKeyareas = async () => {
     const keyareaobj = {
       tenantId: tenantid,
-      pmHdrId: ProjectID || commonProjectId,
+      pmHdrId: activeProjectId,
     }
     const response = await indentFileUpload({
       requestPath: 'getKeyArea',
@@ -126,7 +131,7 @@ const Addindent = ({ handleCancel, isModalVisible, componentdata, commonProjectI
     form.setFieldsValue({ keysubarea: undefined })
     const keyareaobj = {
       tenantId: tenantid,
-      pmHdrId: ProjectID || commonProjectId,
+      pmHdrId: activeProjectId,
       pkaId: formValues.KeyArea,
     }
     const response = await indentFileUpload({
@@ -351,7 +356,7 @@ const Addindent = ({ handleCancel, isModalVisible, componentdata, commonProjectI
         pksaId: formValues.keysubarea,
         dtlList: updatedTableData,
         indentType: formValues.indentfor,
-        projectId: commonProjectId || ProjectID,
+        projectId: activeProjectId,
         masterId: Tab?.mstId,
         docType: componentdata?.module === 'common' ? componentdata?.docType : 'DC018',
         pmId: Tab?.processCode || '8',
@@ -390,7 +395,7 @@ const Addindent = ({ handleCancel, isModalVisible, componentdata, commonProjectI
         type: 'Projects',
         empId: employeeId,
         refId: referenceId,
-        projectId: ProjectID || commonProjectId,
+        projectId: activeProjectId,
         stageCode: Tab?.stgCode || componentdata?.stgCode,
         indentDtlId: '',
         indentHdrId: e,

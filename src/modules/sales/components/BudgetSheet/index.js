@@ -91,6 +91,13 @@ const [paymentTermRows, setPaymentTermRows] = useState([ { ...emptyPaymentTerm }
     poId: '',
   }
 
+  // Remove Budget Sheet (only after BS Approved while CR is still "CR - Created"):
+  // ALLOWED / BLOCKED / HIDDEN comes from the backend
+  const [removeBsState, setRemoveBsState] = useState({ state: 'HIDDEN', reason: '' })
+  const [isRemoveBsOpen, setRemoveBsOpen] = useState(false)
+  const [removeBsRemarks, setRemoveBsRemarks] = useState('')
+  const [isRemovingBs, setRemovingBs] = useState(false)
+
   const Tab = store.get('Tab')
   const { tenantId, mstId, docTypeCode, isEditable, stgCode, processCode } = Tab
   const tenantid = store.get('tenantId')
@@ -150,6 +157,7 @@ const [paymentTermRows, setPaymentTermRows] = useState([ { ...emptyPaymentTerm }
       onloadfetch()
       // getDeptAndEmp()
       getInitiateProjService()
+      getRemoveBudgetSheetState()
     }
     onLoadFunc()
   }, [])
@@ -170,6 +178,65 @@ const [paymentTermRows, setPaymentTermRows] = useState([ { ...emptyPaymentTerm }
   //   }
   //   onLoadFunc()
   // }, [])
+  const getRemoveBudgetSheetState = async () => {
+    try {
+      const response = await indentFileUpload({
+        requestPath: 'getRemoveBudgetSheetState',
+        requestData: { masterId: mstId, tenantId: tenantid },
+      })
+      if (response && response.responseCode === '200') {
+        setRemoveBsState({
+          state: response.responseDataMessage || 'HIDDEN',
+          reason: response.responseMessage || '',
+        })
+      } else {
+        setRemoveBsState({ state: 'HIDDEN', reason: '' })
+      }
+    } catch (err) {
+      console.log(err)
+    }
+  }
+
+  const handleRemoveBsClick = () => {
+    setRemoveBsRemarks('')
+    setRemoveBsOpen(true)
+  }
+
+  const handleRemoveBsConfirm = async () => {
+    if (!removeBsRemarks || !removeBsRemarks.trim()) {
+      message.error('Please enter the reason for removing the Budget Sheet')
+      return
+    }
+    setRemovingBs(true)
+    try {
+      const response = await indentFileUpload({
+        requestPath: 'removeBudgetSheet',
+        requestData: {
+          masterId: mstId,
+          tenantId: tenantid,
+          empId,
+          remarks: removeBsRemarks.trim(),
+        },
+      })
+      if (response && response.responseCode === '200') {
+        message.success(response.responseMessage)
+        setRemoveBsOpen(false)
+        // Budget Sheet is back to Open with no sheet: reload so the tab rebuilds
+        // (editable again with Add Budget Sheet, attached document gone)
+        store.set('currentTab', undefined)
+        window.location.reload()
+        return
+      }
+      message.error((response && response.responseMessage) || 'Budget Sheet could not be removed')
+      getRemoveBudgetSheetState()
+    } catch (err) {
+      console.log(err)
+      message.error('Budget Sheet could not be removed')
+    } finally {
+      setRemovingBs(false)
+    }
+  }
+
   const onloadfetch = async () => {
     const response = await fetchBudgetSheetServicedata()
     if (response && response.responseData) {
@@ -667,6 +734,7 @@ const [paymentTermRows, setPaymentTermRows] = useState([ { ...emptyPaymentTerm }
           message.success(response.responseMessage)
           getInitiateProjService()
           onloadfetch()
+          getRemoveBudgetSheetState()
           handleClear()
           setAddModal(false)
         } else {
@@ -1521,7 +1589,9 @@ const normalizedPaymentTermList = paymentTermList.length > 0
         <h5 style={{ margin: 0 }}>Budget Sheet</h5>
       </div>
 
-      {(paymentTermRows.length > 0 || savedPaymentTermList.length > 0) && (
+      {(paymentTermRows.length > 0 ||
+        savedPaymentTermList.length > 0 ||
+        removeBsState.state !== 'HIDDEN') && (
         <div
           style={{
             display: 'flex',
@@ -1530,9 +1600,16 @@ const normalizedPaymentTermList = paymentTermList.length > 0
             marginLeft: '1030px',
           }}
         >
-          <Button type="primary" onClick={() => setViewModalOpen(true)}>
-            View Payment Terms
-          </Button>
+          {(paymentTermRows.length > 0 || savedPaymentTermList.length > 0) && (
+            <Button type="primary" onClick={() => setViewModalOpen(true)}>
+              View Payment Terms
+            </Button>
+          )}
+          {removeBsState.state !== 'HIDDEN' && (
+            <Button danger style={{ marginLeft: '10px' }} onClick={handleRemoveBsClick}>
+              Remove Budget Sheet
+            </Button>
+          )}
         </div>
       )}
 
@@ -1642,6 +1719,41 @@ const normalizedPaymentTermList = paymentTermList.length > 0
         FieldsComponent={spinnercomp}
         width={1500}
       />
+      <Modal
+        title="Remove Budget Sheet"
+        open={isRemoveBsOpen}
+        onCancel={() => !isRemovingBs && setRemoveBsOpen(false)}
+        maskClosable={false}
+        closable={!isRemovingBs}
+        destroyOnClose
+        footer={[
+          <Button key="cancel" disabled={isRemovingBs} onClick={() => setRemoveBsOpen(false)}>
+            Cancel
+          </Button>,
+          <Button
+            key="remove"
+            // red outline (app theme forces every primary button blue, even with danger)
+            danger
+            loading={isRemovingBs}
+            onClick={handleRemoveBsConfirm}
+          >
+            Remove
+          </Button>,
+        ]}
+      >
+        <p>
+          The uploaded Budget Sheet and its attached file will be removed. You can then upload the
+          correct Budget Sheet and submit again.
+        </p>
+        <TextArea
+          rows={3}
+          maxLength={200}
+          placeholder="Reason for removing (mandatory)"
+          value={removeBsRemarks}
+          onChange={e => setRemoveBsRemarks(e.target.value)}
+          disabled={isRemovingBs}
+        />
+      </Modal>
       <Modal
         title="Payment Terms"
         open={viewModalOpen}

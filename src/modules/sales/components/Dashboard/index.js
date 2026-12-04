@@ -15,6 +15,7 @@ import Stagewisechart from './Stagewisechart'
 import Enquiryorderchart from './Enquiryorder'
 import CustomerOrderchart from './CustomerOrder'
 import OrderContribution from './OrderContribution'
+import FyOrderReport from './FyOrderReport'
 
 const Dashboard = () => {
   const tenantId = store.get('tenantId')
@@ -262,6 +263,11 @@ const Dashboard = () => {
             slctdToDate={slctdToDate}
             selectedEmployee={selectedEmployee}
           />
+        </div>
+      </div>
+      <div className="row p-0">
+        <div className="col-md-12 col-lg-12 col-xl-12 col-sm-12 p-1">
+          <FyOrderReport />
         </div>
       </div>
       {filtercards && (

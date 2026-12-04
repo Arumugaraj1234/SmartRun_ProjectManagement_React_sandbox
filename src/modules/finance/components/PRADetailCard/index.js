@@ -4,7 +4,11 @@ import { Skeleton, Divider } from 'antd'
 import { Table } from 'ant-table-extensions'
 
 const PRADetailCard = props => {
-  const { resp, isLoading, tableLoading, columns } = props
+  // onChange reports column filters back to the PRA screen (filtersinfo -> filteredValue), so
+  // they survive the list reload after Approve / Save / Submit (the table re-mounts after the
+  // loading skeleton and would otherwise come back unfiltered)
+  // exportData (optional): rows for Export to CSV (filtered + display-ready); falls back to resp
+  const { resp, exportData, isLoading, tableLoading, columns, onChange } = props
 
   return (
     <>
@@ -23,8 +27,10 @@ const PRADetailCard = props => {
           <Table
             columns={columns}
             dataSource={resp}
+            onChange={onChange}
             exportableProps={{
               fileName: `PRA Report`,
+              dataSource: exportData || resp,
               btnProps: {
                 type: 'primary',
                 icon: <FileExcelOutlined />,

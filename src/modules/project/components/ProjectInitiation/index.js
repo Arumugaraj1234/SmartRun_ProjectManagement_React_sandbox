@@ -1613,6 +1613,35 @@ const ProjectInitiation = () => {
     }
   }
 
+  // Column filters for the Allocated Value popup: every data column (not S.No / Action) gets a
+  // searchable list of its distinct values; Utilization filters on the computed status
+  const allocColFilterValue = (col, record) => {
+    if (col.key === 'utilization') return getUtilizationStatus(record)
+    const v = record[col.dataIndex]
+    return v === null || v === undefined ? '' : String(v)
+  }
+  const withAllocColFilters = (cols, rows) =>
+    cols.map(col => {
+      if (!col.dataIndex || col.key === 'sno' || col.key === 'sbcDesc') return col
+      const values = [...new Set((rows || []).map(r => allocColFilterValue(col, r)))]
+      const numeric = col.key === 'allocatedQty' || col.key === 'allovatedValue'
+      values.sort(numeric ? (a, b) => Number(a) - Number(b) : undefined)
+      return {
+        ...col,
+        filters: values.map(v => ({
+          text:
+            v === ''
+              ? '(blank)'
+              : col.key === 'allovatedValue'
+              ? parseFloat(v).toLocaleString('en-IN')
+              : v,
+          value: v,
+        })),
+        filterSearch: true,
+        onFilter: (value, record) => allocColFilterValue(col, record) === value,
+      }
+    })
+
   const FieldsModalValComponent = () => {
     const [filteredData, setFilteredData] = useState(subArearec)
     const handleSearch = e => {
@@ -1652,7 +1681,7 @@ const ProjectInitiation = () => {
         </div>
         <Table
           dataSource={filteredData}
-          columns={ModalLinkCol}
+          columns={withAllocColFilters(ModalLinkCol, subArearec)}
           pagination={false}
           scroll={{ y: 300 }}
           sticky

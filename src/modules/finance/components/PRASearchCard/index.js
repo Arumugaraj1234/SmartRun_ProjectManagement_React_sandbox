@@ -890,6 +890,19 @@ const PRASearchCardComp = () => {
     },
   ]
 
+  // CSV export rows (same idea as Material Inward's filtered export): the searched rows with the
+  // active column filters applied, and the on-screen "PRA Cancelled" status instead of the raw
+  // stage the PRA was cancelled at. Derived from filtersinfo at render time rather than a
+  // currentDataSource snapshot, so it stays correct after the list reloads (filters persist) and
+  // a filter matching nothing exports nothing instead of falling back to every row.
+  const exportData = columns
+    .reduce((rows, col) => {
+      const selected = filtersinfo?.[col.key]
+      if (!col.onFilter || !selected || selected.length === 0) return rows
+      return rows.filter(record => selected.some(value => col.onFilter(value, record)))
+    }, searchedData)
+    .map(record => (record.isLatest === '0' ? { ...record, statusDesc: 'PRA Cancelled' } : record))
+
   const handleCancelButton = () => {
     setShowDtlTablLoading(false)
   }
@@ -2020,6 +2033,7 @@ const PRASearchCardComp = () => {
             </div>
             <PRADetailCard
               resp={searchedData}
+              exportData={exportData}
               isLoading={isLoading}
               tableLoading={tableLoading}
               columns={columns}

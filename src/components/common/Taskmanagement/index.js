@@ -19,7 +19,7 @@ import DownloadModalview from '../FileDownloadModalView'
 import ModalPopup from '../../shared/ModalPopupComponent'
 import currentDateTime from '../../../currentDateTime'
 
-const Taskmanagement = ({ backcomponent, pmId, uploadFile, docFile }) => {
+const Taskmanagement = ({ backcomponent, pmId, uploadFile, docFile, alwaysShowCreateTask }) => {
   const employeID = store.get('employeeId')
   const Tab = store.get('Tab')
   const ProjectID = store.get('ProjectID')
@@ -55,6 +55,8 @@ const Taskmanagement = ({ backcomponent, pmId, uploadFile, docFile }) => {
   const enquiryarr = store.get('Enquiry')
 
   useEffect(() => {
+    // Design tab shows Create Task to everyone who can open the screen, even after the project due date
+    if (alwaysShowCreateTask) return
     const dueDateObject = enquiryarr.find(item => item.label === 'Due Date')
     const dueDateval = dueDateObject ? dueDateObject.value : null
 
@@ -66,7 +68,7 @@ const Taskmanagement = ({ backcomponent, pmId, uploadFile, docFile }) => {
         setCreateTask(false)
       }
     }
-  }, [enquiryarr])
+  }, [enquiryarr, alwaysShowCreateTask])
 
   useEffect(() => {
     fetchTypeDropdowndata()
@@ -690,7 +692,7 @@ const Taskmanagement = ({ backcomponent, pmId, uploadFile, docFile }) => {
     <div style={{ width: '100%', maxWidth: '100vw' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <h5>Task Management</h5>
-        {isEditable === '1' && createTask ? (
+        {alwaysShowCreateTask || (isEditable === '1' && createTask) ? (
           <ButtonComponent
             text="Create Task"
             type="primary"

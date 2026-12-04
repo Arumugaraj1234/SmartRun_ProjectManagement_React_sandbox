@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react'
-import { Card, Select, Skeleton, Form, message, Input, Button, AutoComplete } from 'antd'
+import { Card, Select, Skeleton, Form, message, Input, Button, AutoComplete, Spin } from 'antd'
 import { Table } from 'ant-table-extensions'
 import moment from 'moment'
 import store from 'store'
@@ -38,6 +38,8 @@ const MaterialIssue = () => {
   const [isAddMaterial, setIsAddMaterial] = useState(false)
   const [isAddDisplay, setAddDisplay] = useState(false)
   const [isLoading, setLoading] = useState(false)
+  // Issue Save in flight: locks Save / Cancel / modal close so a second click can't post the same issue twice
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [filteredmaterial, setfilteredmaterial] = useState([])
   const [selectedProject, setSelectedProject] = useState(null)
   const [partNumberDropdown, setPartNumberDropdown] = useState([])
@@ -846,8 +848,10 @@ const MaterialIssue = () => {
     setAddDisplay(false)
   }
   const handleSave = async () => {
+    if (isSubmitting) return
     // const formval = Addform.getFieldsValue()
     const remarkVal = Remarkform.getFieldsValue()
+    setIsSubmitting(true)
     try {
       // const validRows = miDtlLst.filter(item => item.issuedQty !== '0')
       if (miDtlLst.length > 0) {
@@ -904,9 +908,12 @@ const MaterialIssue = () => {
     } catch (err) {
       setDtlLoading(false)
       console.error(err)
+    } finally {
+      setIsSubmitting(false)
     }
   }
   const handleCancel = () => {
+    if (isSubmitting) return
     Addform.resetFields()
     Remarkform.resetFields()
     setRetrieveData([])
@@ -914,131 +921,146 @@ const MaterialIssue = () => {
   }
   const AddTableComponent = () => {
     return (
-      <div>
-        <Form form={Addform} layout="vertical" labelAlign="left">
-          <div className="row form_datas">
-            <div className="col-md-3">
-              <Form.Item
-                name="addProject"
-                label={
-                  <span>
-                    Project<span style={{ color: 'red' }}>*</span>{' '}
-                  </span>
-                }
-              >
-                <Select
-                  placeholder="Select Project"
-                  style={{ width: '200px' }}
-                  onChange={(value, option) => handleProjSelect(value, option)}
-                  showSearch
-                  filterOption={(input, option) =>
-                    option.children
-                      .toString()
-                      .toUpperCase()
-                      .indexOf(input.toUpperCase()) !== -1
+      <Spin spinning={isSubmitting} size="large" tip="Please wait...">
+        <div>
+          <Form form={Addform} layout="vertical" labelAlign="left">
+            <div className="row form_datas">
+              <div className="col-md-3">
+                <Form.Item
+                  name="addProject"
+                  label={
+                    <span>
+                      Project<span style={{ color: 'red' }}>*</span>{' '}
+                    </span>
                   }
                 >
-                  {projectDropdown &&
-                    projectDropdown.map(item => (
-                      <Option key={item.projectId} value={item.projectId}>
-                        {item.projCode}-{item.customerName}
-                      </Option>
-                    ))}
-                </Select>
-              </Form.Item>
-            </div>
-            <div className="col-md-3">
-              <Form.Item
-                name="mrcode"
-                label={
-                  <span>
-                    MR Code<span style={{ color: 'red' }}>*</span>{' '}
-                  </span>
-                }
-              >
-                <Select
-                  placeholder="Select MR Code"
-                  style={{ width: '200px' }}
-                  onChange={(value, option) => handleMRCode(value, option)}
-                  showSearch
-                  filterOption={(input, option) =>
-                    option.children
-                      .toString()
-                      .toUpperCase()
-                      .indexOf(input.toUpperCase()) !== -1
-                  }
-                >
-                  {mrCodedropdown &&
-                    mrCodedropdown
-                      .filter(item => item.completed === '0' && item.cancelled === '0')
-                      .map(item => (
-                        <Option key={item.mrHdrId} value={item.mrHdrId}>
-                          {item.mrCode}
+                  <Select
+                    placeholder="Select Project"
+                    style={{ width: '200px' }}
+                    onChange={(value, option) => handleProjSelect(value, option)}
+                    showSearch
+                    filterOption={(input, option) =>
+                      option.children
+                        .toString()
+                        .toUpperCase()
+                        .indexOf(input.toUpperCase()) !== -1
+                    }
+                  >
+                    {projectDropdown &&
+                      projectDropdown.map(item => (
+                        <Option key={item.projectId} value={item.projectId}>
+                          {item.projCode}-{item.customerName}
                         </Option>
                       ))}
-                </Select>
-              </Form.Item>
-            </div>
-          </div>
-        </Form>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <ButtonComponent
-            type="primary"
-            text="Get Details"
-            marginright="10px"
-            onClick={handleRetrieveData}
-          />
-          <ButtonComponent type="primary" text="Clear" onClick={handleAddTblClear} />
-        </div>
-        <div style={{ marginTop: '10px', display: isAddDisplay ? 'block' : 'none' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Button
-              type="primary"
-              icon={<FileExcelOutlined />}
-              onClick={() => handleExportCSV(2)}
-              style={{ marginTop: '10px' }}
-            >
-              Export to CSV
-            </Button>
-            <Form form={Remarkform} layout="vertical" labelAlign="left">
-              <div className="row form_datas" style={{ marginTop: '10px' }}>
-                <p
-                  style={
-                    isMobile ? { marginTop: '35px' } : { marginTop: '10px', marginLeft: '5px' }
-                  }
-                >
-                  {' '}
-                  Remark :{' '}
-                </p>
-                <Form.Item name="remark" style={{ marginLeft: '5px', marginTop: '5px' }}>
-                  <InputComponent type="text" placeholder="remark" />
+                  </Select>
                 </Form.Item>
               </div>
-            </Form>
-          </div>
-          <Skeleton loading={dtlLoading} active>
-            <Table
-              dataSource={retrieveData}
-              columns={Addtblcolumns}
-              // pagination={{ ...pagination, onChange: handlePageChange }}
-              pagination={false}
-              scroll={{ y: 300 }}
-              sticky
-              // handleChange={FilterChangeMtrTbl}
+              <div className="col-md-3">
+                <Form.Item
+                  name="mrcode"
+                  label={
+                    <span>
+                      MR Code<span style={{ color: 'red' }}>*</span>{' '}
+                    </span>
+                  }
+                >
+                  <Select
+                    placeholder="Select MR Code"
+                    style={{ width: '200px' }}
+                    onChange={(value, option) => handleMRCode(value, option)}
+                    showSearch
+                    filterOption={(input, option) =>
+                      option.children
+                        .toString()
+                        .toUpperCase()
+                        .indexOf(input.toUpperCase()) !== -1
+                    }
+                  >
+                    {mrCodedropdown &&
+                      mrCodedropdown
+                        .filter(item => item.completed === '0' && item.cancelled === '0')
+                        .map(item => (
+                          <Option key={item.mrHdrId} value={item.mrHdrId}>
+                            {item.mrCode}
+                          </Option>
+                        ))}
+                  </Select>
+                </Form.Item>
+              </div>
+            </div>
+          </Form>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <ButtonComponent
+              type="primary"
+              text="Get Details"
+              marginright="10px"
+              onClick={handleRetrieveData}
             />
-          </Skeleton>
+            <ButtonComponent type="primary" text="Clear" onClick={handleAddTblClear} />
+          </div>
+          <div style={{ marginTop: '10px', display: isAddDisplay ? 'block' : 'none' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <Button
+                type="primary"
+                icon={<FileExcelOutlined />}
+                onClick={() => handleExportCSV(2)}
+                style={{ marginTop: '10px' }}
+              >
+                Export to CSV
+              </Button>
+              <Form form={Remarkform} layout="vertical" labelAlign="left">
+                <div className="row form_datas" style={{ marginTop: '10px' }}>
+                  <p
+                    style={
+                      isMobile ? { marginTop: '35px' } : { marginTop: '10px', marginLeft: '5px' }
+                    }
+                  >
+                    {' '}
+                    Remark :{' '}
+                  </p>
+                  <Form.Item name="remark" style={{ marginLeft: '5px', marginTop: '5px' }}>
+                    <InputComponent type="text" placeholder="remark" />
+                  </Form.Item>
+                </div>
+              </Form>
+            </div>
+            <Skeleton loading={dtlLoading} active>
+              <Table
+                dataSource={retrieveData}
+                columns={Addtblcolumns}
+                // pagination={{ ...pagination, onChange: handlePageChange }}
+                pagination={false}
+                scroll={{ y: 300 }}
+                sticky
+                // handleChange={FilterChangeMtrTbl}
+              />
+            </Skeleton>
+          </div>
+          <div style={{ display: isAddDisplay ? 'flex' : 'none', justifyContent: 'center' }}>
+            <ButtonComponent
+              type="primary"
+              text="Save"
+              marginright="10px"
+              onClick={handleSave}
+              disable={isSubmitting}
+              loading={isSubmitting}
+            />
+            <ButtonComponent
+              type="primary"
+              text="Cancel"
+              onClick={handleCancel}
+              disable={isSubmitting}
+            />
+          </div>
         </div>
-        <div style={{ display: isAddDisplay ? 'flex' : 'none', justifyContent: 'center' }}>
-          <ButtonComponent type="primary" text="Save" marginright="10px" onClick={handleSave} />
-          <ButtonComponent type="primary" text="Cancel" onClick={handleCancel} />
-        </div>
-      </div>
+      </Spin>
     )
   }
   const handleCloseModal = () => {
     setIsModalVisible(false)
   }
   const handleCloseAddMaterial = () => {
+    if (isSubmitting) return
     setIsAddMaterial(false)
   }
   const handlePageChange = page => {
@@ -1197,6 +1219,7 @@ const MaterialIssue = () => {
           text="Issue Details"
           isModalVisible={isAddMaterial}
           onCancel={handleCloseAddMaterial}
+          maskClosable={!isSubmitting}
           FieldsComponent={AddTableComponent}
           width="1000px"
         />

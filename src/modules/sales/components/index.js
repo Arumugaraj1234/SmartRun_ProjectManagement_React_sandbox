@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useHistory } from 'react-router-dom'
 import store from 'store'
 import moment from 'moment'
-import { DatePicker, message, AutoComplete, Checkbox } from 'antd'
+import { DatePicker, message, AutoComplete, Checkbox, Select } from 'antd'
 
 import salesRetrieve from 'services/sales/salesRetrieve'
 // import getViewDetailsVals from 'services/sales/enquiryBySlaveId'
@@ -19,6 +19,7 @@ import Loader from '../../../components/common/Loader'
 
 // Component as props
 import NewEnquiry from '../../../components/shared/NewEnquiry'
+import BUSINESS_VERTICALS from './businessVerticals'
 import SaleTableComponent from './SaleTableComponent'
 
 // fields component
@@ -58,6 +59,7 @@ const SalesComponent = () => {
   const [newCustomerName, setNewCustomerName] = useState('')
   const [newProjectName, setNewProjectName] = useState('')
   const [newIndustryVal, setNewIndustryVal] = useState('')
+  const [businessVertical, setBusinessVertical] = useState(undefined)
   const [newLeadDetail, setNewLeadDetail] = useState('')
   const [tentativePOVal, setTentativePOVal] = useState('')
   const [tentativeVal, setTentativeVal] = useState(0)
@@ -625,6 +627,7 @@ const SalesComponent = () => {
       newProjectName !== '' &&
       newCustomerName !== '' &&
       newIndustryVal !== '' &&
+      businessVertical &&
       scopeofWorkVal !== '' &&
       newContactNameVal !== '' &&
       newContactNoVal !== '' &&
@@ -654,6 +657,7 @@ const SalesComponent = () => {
           enquiryNo,
           projectName: newProjectName,
           industrialType: newIndustryVal,
+          businessVertical,
           scopeOfWork: scopeofWorkVal,
           projectDescription: projectDetail,
           enquiryType,
@@ -712,6 +716,7 @@ const SalesComponent = () => {
     setNewCustomerName('')
     setNewProjectName('')
     setNewIndustryVal('<--Select-->')
+    setBusinessVertical(undefined)
     setScopeofWorkVal('<--Select-->')
     setNewLeadDetail('')
     setTentativePOVal('')
@@ -833,6 +838,11 @@ const SalesComponent = () => {
                 mandatory: 1,
               },
               {
+                key: 19,
+                label: 'Business Vertical',
+                mandatory: 1,
+              },
+              {
                 key: 4,
                 label: 'Scope of Work',
                 mandatory: 1,
@@ -948,6 +958,13 @@ const SalesComponent = () => {
                 option && option.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
               }
               onSearch={getIndustryVal}
+            />
+            <Select
+              style={{ width: 180 }}
+              placeholder="Select"
+              value={businessVertical}
+              onChange={setBusinessVertical}
+              options={BUSINESS_VERTICALS.map(v => ({ value: v, label: v }))}
             />
             <AutoComplete
               style={{ width: 180 }}

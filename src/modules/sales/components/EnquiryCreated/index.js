@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useRef } from 'react'
-import { Input, DatePicker, Form, Table, message, AutoComplete, Radio } from 'antd'
+import { Input, DatePicker, Form, Table, message, AutoComplete, Radio, Select } from 'antd'
 import store from 'store'
 import moment from 'moment'
 import RemoveIcon from 'components/shared/RemoveIconComponent'
@@ -16,6 +16,7 @@ import Inputs from 'components/shared/InputComponent'
 // import getEmployeeDropDownDataService from 'services/common/getEmployeeDropDownDataService'
 import { indentFileUpload } from 'services/common/AppeovedDocumentService/adddocumentservice'
 import messageReturn from '_helpers/messageReturn'
+import BUSINESS_VERTICALS from '../businessVerticals'
 
 const EditableContext = React.createContext(null)
 
@@ -130,6 +131,7 @@ const NewEnquiryCreate = ({ content, slaveid }) => {
   const [enquiryDateVals, setEnquiryDateVals] = useState('')
   const [leadDtlVals, setLeadDtlVals] = useState([])
   const [indstrlTypeVals, setIndstrlTypeVals] = useState([])
+  const [businessVertical, setBusinessVertical] = useState(undefined)
   const [enquiryCodeVals, setEnquiryCodeVals] = useState([])
   // const [contactDetailVals, setContactDetailVals] = useState([])
   const [reasonTextVal, setReasonTextVal] = useState([])
@@ -602,6 +604,7 @@ const NewEnquiryCreate = ({ content, slaveid }) => {
         setEnquiryDateVals(viewDetailsRespVal[0].enquiryDate)
         setLeadDtlVals(viewDetailsRespVal[0].leadDtl)
         setIndstrlTypeVals(viewDetailsRespVal[0].industrialType)
+        setBusinessVertical(viewDetailsRespVal[0].businessVertical || undefined)
         // setContactDetailVals(viewDetailsRespVal[0].salesContact)
         setReasonTextVal(viewDetailsRespVal[0].reason)
         // setChangeReasonVals(viewDetailsRespVal[0].reason)
@@ -765,6 +768,7 @@ const NewEnquiryCreate = ({ content, slaveid }) => {
       enquiryNo: enquiryNoVal,
       projectName: projectDetailVals,
       industrialType: indstrlTypeVals,
+      businessVertical,
       scopeOfWork: scopeofWorkVals,
       projectDescription: projectDescriptionVal,
       // productDetailVals,
@@ -930,6 +934,20 @@ const NewEnquiryCreate = ({ content, slaveid }) => {
                     option && option.value.toUpperCase().indexOf(inputValue.toUpperCase()) !== -1
                   }
                   onSearch={handleChangeIndusType}
+                />
+              </div>
+              <div
+                className="col-sm-12 col-md-3 col-lg-3 col-xl-3 col-xxl-3"
+                style={{ marginTop: '10px' }}
+              >
+                <h6>Business Vertical</h6>
+                <Select
+                  style={{ width: '100%' }}
+                  placeholder="Select"
+                  value={businessVertical}
+                  onChange={setBusinessVertical}
+                  disabled={disableInputBoxes}
+                  options={BUSINESS_VERTICALS.map(v => ({ value: v, label: v }))}
                 />
               </div>
               <div
